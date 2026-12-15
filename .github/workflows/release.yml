@@ -27,7 +27,11 @@ jobs:
       - run: ruff check .
       - run: mypy src
       - run: pytest -q
-      - run: python -m PyInstaller --log-level WARN --onefile --name steelies --paths src --add-data "config;config" src/maplestory_ocr/__main__.py
+      - name: Build standalone tracker
+        shell: pwsh
+        run: |
+          $site = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
+          python -m PyInstaller --log-level WARN --onefile --name steelies --paths src --add-data "config;config" --collect-binaries ctranslate2 --collect-data sentencepiece --add-binary "$site/sentencepiece.libs/*.dll;sentencepiece.libs" src/maplestory_ocr/__main__.py
       - name: Smoke test
         run: .\dist\steelies.exe --self-check
       - name: Package
