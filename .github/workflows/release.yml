@@ -27,11 +27,27 @@ jobs:
       - run: ruff check .
       - run: mypy src
       - run: pytest -q
+      - name: Verify English item OCR resources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = New-Item -ItemType Directory -Path build/english -Force
+          $hashes = @{
+            'eng.traineddata' = '7D4322BD2A7749724879683FC3912CB542F19906C83BCC1A52132556427170B2'
+            'LICENSE' = 'CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30'
+          }
+          foreach ($name in $hashes.Keys) {
+            $file = Join-Path $folder.FullName $name
+            Invoke-WebRequest -Uri "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$name" -OutFile $file
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hashes[$name]) {
+              throw "Unexpected OCR data hash for $name"
+            }
+          }
       - name: Build standalone tracker
         shell: pwsh
         run: |
           $site = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
-          python -m PyInstaller --log-level WARN --onefile --hide-console hide-early --name steelies --paths src --add-data "config;config" --collect-binaries ctranslate2 --collect-data sentencepiece --add-binary "$site/sentencepiece.libs/*.dll;sentencepiece.libs" src/maplestory_ocr/__main__.py
+          python -m PyInstaller --log-level WARN --onefile --hide-console hide-early --name steelies --paths src --add-data "config;config" --add-data "build/english;english" --collect-binaries ctranslate2 --collect-data sentencepiece --add-binary "$site/sentencepiece.libs/*.dll;sentencepiece.libs" src/maplestory_ocr/__main__.py
       - name: Smoke test
         run: .\dist\steelies.exe --self-check
       - name: Package
